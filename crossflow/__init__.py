@@ -23,7 +23,6 @@ from pathlib import Path
 from pycrossflow import Artifact, Axis, Flow, Group, Params, tool_version
 
 import flow as reg  # the registries: sw_dirs, sw_arch, module_tbs
-from flow.tools.build_sw import cfg_arch, find_toolchain_prefix
 
 CPUS = os.cpu_count() or 8
 
@@ -36,20 +35,6 @@ flow = Flow(resources={
 # ---------------------------------------------------------------------------
 # Parameter space
 # ---------------------------------------------------------------------------
-
-
-@flow.config
-class Sw(Group):
-    """The program (src/sw/<dir>/), linked with crt0 and libsys. It is also the FPGA's
-    initial memory (INIT_MEM_FILE). Rules read its fields, not its name."""
-    dir: str
-    arch: str = cfg_arch
-
-
-# One variant per program in sw_dirs; the first is the default
-for _i, _d in enumerate(reg.sw_dirs):
-    Sw.variant(_d, dir=_d, default=_i == 0,
-               **({"arch": reg.sw_arch[_d]} if _d in reg.sw_arch else {}))
 
 
 @flow.config
@@ -92,14 +77,6 @@ class Tools(Params, name="tools"):
     read them."""
 
     @property
-    def gcc(self) -> str:
-        try:
-            prefix, _ = find_toolchain_prefix()
-        except Exception:
-            return "missing"  # the build itself reports it
-        return f"{shutil.which(prefix + 'gcc')}: {tool_version(prefix + 'gcc', '--version')}"
-
-    @property
     def questa(self) -> str:
         return tool_version("vsim", "-version")
 
@@ -119,18 +96,6 @@ def vivado_dir(vivado: str) -> Path:
 # ---------------------------------------------------------------------------
 # Artifact kinds
 # ---------------------------------------------------------------------------
-
-
-class Libsys(Artifact):
-    """libsys.a (src/sw/sys) for one -march."""
-    lib: Path
-
-
-class Elf(Artifact):
-    """A built program: ELF, memory image (sw.mem) and disassembly."""
-    elf: Path
-    mem: Path
-    disasm: Path
 
 
 class Sources(Artifact):

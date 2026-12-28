@@ -1,4 +1,0 @@
-# What Read the Docs needs to build docs/: Sphinx and the theme, no flow or tools
-# (the full environment is ../requirements.txt).
-sphinx
-sphinx_rtd_theme

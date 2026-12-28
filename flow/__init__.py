@@ -10,18 +10,6 @@ turns these registries into its parameter space. Edit them to add a program
 or a testbench.
 """
 
-# Software
-# --------
-
-# Programs in src/sw/<name>/ (every .S/.c file there), one `sw` variant each;
-# the first is the default
-sw_dirs = [
-    "minimal",
-]
-# -march per program (default: build_sw.cfg_arch)
-sw_arch = {
-}
-
 # Testbenches
 # -----------
 

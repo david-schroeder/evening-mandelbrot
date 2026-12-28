@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: SHL-2.1
 // SPDX-FileCopyrightText: David Schröder 2026
 
-// This is your project toplevel.
-
-module project_core (
+module mandelbrot_top (
     input  logic clk_i,
     input  logic rst_ni,
     input  top_pkg::board2fpga_t io_i,

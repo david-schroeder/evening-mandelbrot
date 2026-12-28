@@ -10,7 +10,7 @@ import subprocess
 
 from flow.tools import questasim
 
-from crossflow import (flow, Sim, Simlib, Tools, vivado_dir, Elf, Sources, SimLib, TbBatch,
+from crossflow import (flow, Sim, Simlib, Tools, vivado_dir, Sources, SimLib, TbBatch,
                        Netlist, Implementation)
 
 QUESTA = {"cpu": 1, "questa": 1}
@@ -25,18 +25,16 @@ SYSTEM_TB = "system_tb"
 
 @flow.rule(Sources)
 def srcs(c):
-    """RTL + verification sources: the packages first, then src/rtl/*/*.sv, *.v;
-    INIT_MEM_FILE is the point's program (sw)."""
+    """RTL + verification sources: the packages first, then src/rtl/*/*.sv, *.v"""
     pkg = [f for d in PKG_DIRS for f in c.files(f"src/rtl/{d}/pkg/*.sv")]
     design = c.files("src/rtl/*/*.sv") + c.files("src/rtl/*/*.v", optional=True)
     tb = c.files("src/tb/*.sv")
     viv = c[Tools].vivado
-    init = c.need(Elf)
 
     def run(out):
         glbl = vivado_dir(viv) / "data/verilog/src/glbl.v"
         return Sources(design_srcs=pkg + design, tb_srcs=tb + [glbl], include_dirs=[],
-                       defines={"INIT_MEM_FILE": str(init.mem)}, xcis=[])
+                       defines={}, xcis=[])
     return run
 
 

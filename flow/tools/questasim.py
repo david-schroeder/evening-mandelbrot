@@ -5,7 +5,7 @@ import subprocess
 from notcl import TclTool, tclobj
 from pathlib import Path
 import os
-from .joblog import logged
+from pycrossflow import logged
 
 class Vsim(TclTool):
     def __init__(self, sdf, libs, plusargs, top_modules, *args, **kwargs):
