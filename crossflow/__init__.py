@@ -57,6 +57,11 @@ class NexysVideo(Board, default=True):
 
 
 @flow.config
+class NetlistPoint(Params, name="netlist"):
+    top: str = "fpga_top"
+
+
+@flow.config
 class Simlib(Params, name="simlib"):
     """Xilinx simulation libraries compiled for Questa: unisims (functional), simprims
     (timing-annotated netlists), secureip (encrypted models)."""

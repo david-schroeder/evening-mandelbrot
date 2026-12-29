@@ -12,9 +12,8 @@ from pathlib import Path
 from flow.tools import pincheck
 from flow.tools.vivado import Vivado
 
-from crossflow import flow, CPUS, Board, Tools, Sources, Netlist, Implementation, Bitstream
+from crossflow import flow, CPUS, Board, NetlistPoint, Tools, Sources, Netlist, Implementation, Bitstream
 
-NAME = "fpga_top"  # top-level module
 VIVADO = {"cpu": min(8, CPUS), "vivado": 1}
 
 
@@ -43,7 +42,7 @@ def generate_reports(cwd: Path, t: Vivado) -> dict[str, Path]:
 
     t.create_waiver(strings="io_wrapper_i/tdo_flop_i", id="TIMING-14", description="Needed for TDO")
 
-    r = {k: cwd / f"{NAME}.{k}.txt"
+    r = {k: cwd / f"{k}.txt"
          for k in ("utilization", "timing_summary", "qor_assessment", "methodology", "drc")}
     t.report_utilization(file=r["utilization"])
     t.report_timing_summary(file=r["timing_summary"])
@@ -75,13 +74,14 @@ def syn(c):
     xdc = [c.file(x) for x in board.xdc]
     c[Tools].vivado
     src = c.need(Sources)
+    top = c[NetlistPoint].top
 
     def run(out):
-        dcp, funcsim = out / f"{NAME}.dcp", out / f"{NAME}.funcsim.v"
+        dcp, funcsim = out / f"{top}.dcp", out / f"funcsim.v"
         with Vivado(cwd=out) as t:
             t.set_part(part)
             defines = read_design(t, src, xdc)
-            t.synth_design(top=NAME, part=part,
+            t.synth_design(top=top, part=part,
                            directive="PerformanceOptimized",
                            flatten_hierarchy="rebuilt",  # choices: full, none, rebuilt
                            *defines)
@@ -97,13 +97,14 @@ def syn(c):
 def pnr(c):
     """Place and route the netlist (sticky)."""
     syn_ = c.need(Netlist)
+    top = c[NetlistPoint].top
 
     def run(out):
-        files = dict(dcp=out / f"{NAME}.dcp", verilog_timesim=out / f"{NAME}.timesim.v",
-                     verilog_funcsim=out / f"{NAME}.funcsim.v", sdf=out / f"{NAME}.sdf")
+        files = dict(dcp=out / f"{top}.dcp", verilog_timesim=out / f"timesim.v",
+                     verilog_funcsim=out / f"funcsim.v", sdf=out / f"{top}.sdf")
         with Vivado(cwd=out) as t:
             t.read_checkpoint(syn_.dcp)
-            t.link_design(name=NAME)
+            t.link_design(name=top)
             t.place_design()
             t.route_design()
             t.write_checkpoint(files["dcp"])
@@ -121,13 +122,14 @@ def bitstream(c):
     pins don't match the board's reference pinout (board.pincheck)."""
     io_ref_csv = c.file(c[Board].pincheck)
     pnr_ = c.need(Implementation)
+    top = c[NetlistPoint].top
 
     def run(out):
-        bit, ltx = out / f"{NAME}.bit", out / f"{NAME}.ltx"
-        io_xml, io_rpt = out / f"{NAME}.io.xml", out / f"{NAME}.io_report.txt"
+        bit, ltx = out / f"{top}.bit", out / f"{top}.ltx"
+        io_xml, io_rpt = out / f"io.xml", out / f"io_report.txt"
         with Vivado(cwd=out) as t:
             t.read_checkpoint(pnr_.dcp)
-            t.link_design(name=NAME)
+            t.link_design(name=top)
 
             t.report_io(format='xml', file=io_xml)
             pins_design = pincheck.signalpins_from_xml(io_xml)
@@ -178,31 +180,64 @@ def rtl_elaborate(c):
     part = c[Board].part
     xdc = [c.file(x) for x in c[Board].xdc]
     src = c.need(Sources)
+    top = c[NetlistPoint].top
 
     def run(work):
         with Vivado(cwd=work, interact=True) as t:
             defines = read_design(t, src, xdc)
-            t.synth_design(top=NAME, part=part, rtl=True, *defines)
+            t.synth_design(top=top, part=part, rtl=True, *defines)
             t.start_gui()
     return run
 
 
 @flow.action
+def open_netlist(c):
+    """Open synthesis results in Vivado GUI."""
+    netlist = c.need(Netlist)
+    top = c[NetlistPoint].top
+
+    def run(work):
+        with Vivado(cwd=work, interact=True) as t:
+            t.read_checkpoint(netlist.dcp)
+            t.link_design(name=top)
+            t.start_gui()
+
+    return run
+
+
+@flow.action
+def open_impl(c):
+    """Open implementation results in Vivado GUI."""
+    pnr = c.need(Implementation)
+    top = c[NetlistPoint].top
+
+    def run(work):
+        with Vivado(cwd=work, interact=True) as t:
+            t.read_checkpoint(pnr.dcp)
+            t.link_design(name=top)
+            t.start_gui()
+
+    return run
+
+
+
+@flow.action
 def slack_analysis(c):
     """Slack histogram and worst paths, to inspect timing in the Vivado GUI."""
-    pnr_ = c.need(Implementation)
+    pnr = c.need(Implementation)
+    top = c[NetlistPoint].top
 
     def run(work):
         NUM_CRITICAL_PATHS = 10
         NUM_HISTOGRAM_BINS = 20
 
         with Vivado(cwd=work, interact=True) as t:
-            t.read_checkpoint(pnr_.dcp)
-            t.link_design(name=NAME)
+            t.read_checkpoint(pnr.dcp)
+            t.link_design(name=top)
 
             t.start_gui()
 
-            # Global histogram
+            """# Global histogram
             t.create_slack_histogram(
                 num_bins=NUM_HISTOGRAM_BINS,
                 slack_less_than=2.5,
@@ -251,5 +286,5 @@ def slack_analysis(c):
                         significant_digits=3,
                         name=clock_name + "_wns_hist",
                         to=clk
-                    )
+                    )"""
     return run
